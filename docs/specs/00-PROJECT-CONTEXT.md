@@ -108,8 +108,8 @@ MODEL_WEEKLY=claude-opus-4-8         # optional, weekly review only
 
 - All personal data lives under `data/` — gitignored from day one.
 - Specs in `docs/`, this file set included.
-- Conventional commits; MIT vs AGPL decision is pending — do NOT add a LICENSE
-  file yet, leave a `LICENSE-TBD.md` placeholder note.
+- Conventional commits; licensed under AGPL-3.0 (decided 2026-06-11, was
+  previously pending between MIT and AGPL).
 - Cite the Agent SDK docs in code comments where behaviour may drift:
   the SDK and its billing model changed on 2026-06-15 (Agent SDK credit pool);
   verify current API surface at https://platform.claude.com/docs/en/agent-sdk/overview

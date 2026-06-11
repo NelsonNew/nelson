@@ -22,3 +22,7 @@ pnpm install
 pnpm test
 pnpm typecheck
 ```
+
+## License
+
+[AGPL-3.0](LICENSE)

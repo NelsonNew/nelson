@@ -58,6 +58,6 @@ Agent output is sentinel-delimited (`===BRIEF_JSON=== … ===END_BRIEF_JSON===`)
 
 - Stack choices in spec 00 are fixed — do not substitute libraries.
 - Conventional commits.
-- **Do not add a LICENSE file** — MIT vs AGPL is pending; `LICENSE-TBD.md` is the placeholder.
+- License: AGPL-3.0 (see `LICENSE`).
 - Brief Markdown: German prose in the body (the coach speaks German), English keys in YAML frontmatter; comma decimals in prose, dot decimals in frontmatter/JSON.
 - The Agent SDK API surface and billing changed on 2026-06-15 — verify the current `query()` options at https://platform.claude.com/docs/en/agent-sdk/typescript before locking call signatures in `runBrief.ts`, and cite the docs in code comments where behaviour may drift.
