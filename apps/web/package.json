@@ -1,0 +1,6 @@
+{
+  "name": "@open-coach/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "React + Vite PWA dashboard — placeholder; renders persisted Briefs only, never calls the model (spec 00, principle 2)."
+}
