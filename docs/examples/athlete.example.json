@@ -1,0 +1,34 @@
+{
+  "profile": {
+    "body_kg": 82.5,
+    "hr_max": 197,
+    "easy_run_hr": { "min": 120, "max": 135, "ceiling": 140 }
+  },
+  "block": {
+    "name": "Strength Peak",
+    "phase": "volume",
+    "start_date": "2026-06-01",
+    "rules": [
+      "48h zwischen schwerem Posterior-Chain-Training und harten Läufen",
+      "Ein Long Run pro Woche",
+      "Easy Runs strikt unter HF-Ceiling"
+    ],
+    "planned_rpe": { "min": 7, "max": 8.5 }
+  },
+  "events": [
+    { "date": "2026-08-30", "label": "Hyrox Berlin" },
+    { "date": "2026-09-15", "label": "Test Day Kreuzheben" }
+  ],
+  "tracked_lifts": {
+    "deadlift": ["kreuzheben", "deadlift"],
+    "squat": ["kniebeuge", "squat"],
+    "bench": ["bankdrücken", "bench"],
+    "ohp": ["ohp", "overhead", "schulterdrücken"]
+  },
+  "long_run_min_km": 12,
+  "providers": {
+    "strength": "hevy",
+    "endurance": "polar",
+    "recovery": "polar"
+  }
+}

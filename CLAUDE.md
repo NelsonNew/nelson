@@ -38,7 +38,7 @@ pnpm workspace (`apps/*`), Node ≥ 20, TypeScript strict with `noUncheckedIndex
 - `apps/web` — React + Vite PWA dashboard. Placeholder, not yet scaffolded. Renders persisted Briefs only.
 - `data/` — personal data, gitignored, created at runtime (`briefs/`, `coach.db`, `inbox/`).
 
-**Current state:** only the Brief contract is implemented (`apps/server/src/store/briefSchema.ts` + tests). Connectors, engine, scheduler, store, and web app are spec'd but not yet built.
+**Current state:** implemented so far: the Brief contract (`apps/server/src/store/briefSchema.ts`), extraction/repair glue (`apps/server/src/agent/extractBrief.ts`), and the full snapshot read side (`apps/server/src/connectors/`: normalized capability interfaces in `sources.ts`, Hevy/Polar REST connectors, provider registry, `athleteConfig.ts` for `data/athlete.json` — template in `docs/examples/athlete.example.json` — and `buildSnapshot()`/`assembleSnapshot()` in `snapshot.ts`), all with tests. Engine (`runBrief`), scheduler, store, inbox, and web app are spec'd but not yet built.
 
 ### Non-negotiable principles (from spec 00)
 

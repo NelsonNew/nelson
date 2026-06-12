@@ -48,20 +48,46 @@ export type SnapshotV1 = {
   recovery: {
     sleep_h: number | null;
     sleep_trend_7d: number | null;        // avg
-    nightly_recharge: string | null;      // Polar status
+    nightly_recharge: string | null;      // recharge status text (e.g. Polar "OK")
     ans_charge: number | null;
-    kubios_readiness: number | null;      // null unless user entered it today
+    hrv_avg_ms: number | null;            // overnight HRV (from the recharge payload)
+    nightly_hr_avg: number | null;        // overnight HR (from the recharge payload)
   };
+  load: {                                  // provider-computed acute:chronic load
+    acute: number | null;                  // e.g. Polar Cardio Load "strain"
+    chronic: number | null;                // e.g. Polar Cardio Load "tolerance"
+    ratio: number | null;                  // acute / chronic (ACWR)
+    status: string | null;                 // e.g. "PRODUCTIVE", "OVERREACHING"
+  } | null;                                // null when unavailable
+  activity_yesterday: {                    // NEAT context for the previous day
+    steps: number | null;
+    active_kcal: number | null;
+  } | null;                                // null when unavailable
   calendar: {                              // upcoming anchors, max 3 lines
     next_events: Array<{ date: string; label: string }>; // race days, test day
     yesterday_was: string;                 // "easy_run 8km, muscle_load HIGH"
     days_since: Record<string, number>;    // { deadlift: 3, squat: 6, long_run: 2 }
   };
+  data_gaps: string[];                     // one note per failed source fetch (§8)
 };
 ```
 
 `days_since` + `yesterday_was` are what lets the model enforce the 48h spacing
 rule cheaply — compute them in code, don't make the model count.
+
+**Provider abstraction.** Snapshot assembly consumes only normalized domain
+types behind three capability interfaces (`connectors/sources.ts`):
+`StrengthSource`, `EnduranceSource`, `RecoverySource`. Hevy and Polar are just
+the first implementations; `connectors/providers.ts` holds the registry and
+`resolveSources()` (selection via an optional `providers` block in
+`data/athlete.json`, default `{ strength: "hevy", endurance: "polar",
+recovery: "polar" }`). A later Garmin/Apple Health provider is one new file
+implementing the interfaces plus a registry entry — `snapshot.ts` stays
+untouched. The interfaces are transport-agnostic (REST today; an
+implementation may use an MCP client internally, as long as it is *called
+from code* — principle #1 "read in code" is unaffected). Provider-flavored
+fields (`nightly_recharge`, `ans_charge`, …) are deliberately nullable: other
+providers map equivalents (e.g. Body Battery) or return null.
 
 ## 3. Prompt assembly
 
