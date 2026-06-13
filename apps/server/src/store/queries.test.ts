@@ -123,6 +123,45 @@ describe("insertBrief metric explosion", () => {
     expect(metricsFor("2026-06-12")).not.toHaveProperty("kubios_readiness");
   });
 
+  it("canonicalizes the verbose lift title to its tracked_lifts key (M2 carry-over)", () => {
+    const brief = strengthBrief();
+    brief.loads[0]!.lift = "Rumänisches Kreuzheben (Langhantel)";
+    brief.loads[0]!.kg = 142.5;
+    insertBrief(db, brief, {
+      trackedLifts: { deadlift: ["kreuzheben", "deadlift"], squat: ["kniebeuge", "squat"] },
+    });
+    const m = metricsFor("2026-06-12");
+    expect(m).toHaveProperty("deadlift_top_kg", 142.5); // stable canonical key
+    expect(m).not.toHaveProperty("rum_nisches_kreuzheben_langhantel_top_kg");
+  });
+
+  it("keeps a stable key across title variants of the same lift", () => {
+    const a = strengthBrief();
+    a.date = "2026-06-10";
+    a.loads[0]!.lift = "Kniebeuge (Langhantel)";
+    a.loads[0]!.kg = 110;
+    const b = strengthBrief();
+    b.date = "2026-06-11";
+    b.loads[0]!.lift = "Kniebeuge";
+    b.loads[0]!.kg = 112.5;
+    const tracked = { squat: ["kniebeuge", "squat"] };
+    insertBrief(db, a, { trackedLifts: tracked });
+    insertBrief(db, b, { trackedLifts: tracked });
+    // Both variants land on one series, so /trends?metric=squat_top_kg is whole.
+    expect(trends(db, "squat_top_kg", 30)).toEqual([
+      { date: "2026-06-10", value: 110 },
+      { date: "2026-06-11", value: 112.5 },
+    ]);
+  });
+
+  it("falls back to the slugified title when no tracked_lifts match", () => {
+    const brief = strengthBrief();
+    brief.loads[0]!.lift = "Atlasstein über Bar";
+    brief.loads[0]!.kg = 90;
+    insertBrief(db, brief, { trackedLifts: { deadlift: ["kreuzheben"] } });
+    expect(metricsFor("2026-06-12")).toHaveProperty("atlasstein_ber_bar_top_kg", 90);
+  });
+
   it("records run distance and no lift metrics on run days", () => {
     insertBrief(db, runDayBrief());
     const m = metricsFor("2026-06-13");

@@ -40,6 +40,18 @@ export function archiveDir(dir: string = dataDir()): string {
 export function failedDir(dir: string = dataDir()): string {
   return join(briefsDir(dir), "_failed");
 }
+export function inboxDir(dir: string = dataDir()): string {
+  return join(dir, "inbox");
+}
+export function inboxDoneDir(dir: string = dataDir()): string {
+  return join(inboxDir(dir), "_done");
+}
+export function inboxRejectedDir(dir: string = dataDir()): string {
+  return join(inboxDir(dir), "_rejected");
+}
+export function statePath(dir: string = dataDir()): string {
+  return join(dir, "state.json");
+}
 
 // ---------------------------------------------------------------------------
 // Minimal .env loader — local-first ergonomics so the CLI just works without
@@ -92,6 +104,12 @@ const EnvSchema = z.object({
   MODEL_DAILY: z.string().default("claude-sonnet-4-6"),
   MODEL_WEEKLY: z.string().default("claude-opus-4-8"),
 
+  // Ceiling for the /usage credit_low (>80%) heuristic. The separate Agent SDK
+  // credit pool launches 2026-06-15 (Pro ~$20/mo); until it is activated, usage
+  // draws from normal subscription limits, not a hard metered balance (spec 02
+  // §8, M2 carry-over). Compared against cumulative total_cost_usd.
+  AGENT_SDK_BUDGET_USD: z.coerce.number().positive().default(20),
+
   HEVY_API_KEY: z.string().optional(),
   HEVY_MCP_URL: z.string().url().optional(),
   HEVY_MCP_AUTH: z.string().optional(), // full Authorization header value, if the MCP needs one
@@ -119,6 +137,19 @@ if (env.ANTHROPIC_API_KEY && env.CLAUDE_CODE_OAUTH_TOKEN) {
 // ---------------------------------------------------------------------------
 
 /** Today's date as YYYY-MM-DD in the configured timezone (en-CA = ISO order). */
-export function localDate(tz: string = env.TZ): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+export function localDate(tz: string = env.TZ, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(now);
+}
+
+/** Wall-clock time as zero-padded HH:MM in the configured timezone (24h). */
+export function localTime(tz: string = env.TZ, now: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: tz,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23", // 00–23, never "24:00", so HH:MM compares lexicographically
+  }).formatToParts(now);
+  const hh = parts.find((p) => p.type === "hour")?.value ?? "00";
+  const mm = parts.find((p) => p.type === "minute")?.value ?? "00";
+  return `${hh}:${mm}`;
 }

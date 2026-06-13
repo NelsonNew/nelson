@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { archiveDir, briefsDir, dataDir } from "../config/env.js";
 import { validateBrief, type Brief } from "./briefSchema.js";
 import { db as defaultDb, type DB } from "./db.js";
-import { briefExists, insertBrief } from "./queries.js";
+import { briefExists, insertBrief, type TrackedLifts } from "./queries.js";
 import { renderBriefMarkdown } from "./renderMarkdown.js";
 
 export class BriefExistsError extends Error {
@@ -35,6 +35,8 @@ export type PersistOptions = {
   dir?: string;
   /** SQLite connection override (tests pass an isolated tmp db). */
   db?: DB;
+  /** athlete.json `tracked_lifts`, for canonical per-lift metric keys (queries.ts). */
+  trackedLifts?: TrackedLifts;
 };
 
 /** True if a brief for `date` exists as a DB row or an on-disk .json. */
@@ -91,7 +93,7 @@ export function persistBrief(
 
   writeFileSync(jsonPath, `${JSON.stringify(valid, null, 2)}\n`);
   writeFileSync(mdPath, renderBriefMarkdown(valid));
-  insertBrief(database, valid);
+  insertBrief(database, valid, { trackedLifts: opts.trackedLifts });
 
   return { jsonPath, mdPath };
 }

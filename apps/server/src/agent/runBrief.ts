@@ -32,7 +32,21 @@ import { hevyMcpServers } from "./mcp.config.js";
 export type AgentUsage = {
   input_tokens: number;
   output_tokens: number;
+  // Under subscription OAuth auth the stable system prompt is prompt-cached, so
+  // `input_tokens` reads near-zero (the real input lands in cache-read tokens).
+  // Capture both cache counts so the token view isn't misleading; `total_cost_usd`
+  // is the authoritative usage signal (M2 carry-over from the live M1 run).
+  cache_read_input_tokens: number;
+  cache_creation_input_tokens: number;
   total_cost_usd: number;
+};
+
+export const ZERO_USAGE: AgentUsage = {
+  input_tokens: 0,
+  output_tokens: 0,
+  cache_read_input_tokens: 0,
+  cache_creation_input_tokens: 0,
+  total_cost_usd: 0,
 };
 
 export type AgentResult = {
@@ -65,7 +79,10 @@ export type RunBriefDeps = {
     date: string,
     opts?: { hevyFolderId?: string | null },
   ) => string;
-  persistBrief: (brief: Brief, opts?: { force?: boolean }) => {
+  persistBrief: (
+    brief: Brief,
+    opts?: { force?: boolean; trackedLifts?: Record<string, string[]> },
+  ) => {
     jsonPath: string;
     mdPath: string;
   };
@@ -114,7 +131,7 @@ const runAgentSdk: RunAgent = async (systemPrompt, userMsg, opts) => {
   if (opts.resume) options.resume = opts.resume;
 
   let text = "";
-  let usage: AgentUsage = { input_tokens: 0, output_tokens: 0, total_cost_usd: 0 };
+  let usage: AgentUsage = { ...ZERO_USAGE };
   let sessionId: string | null = null;
 
   for await (const message of query({ prompt: userMsg, options })) {
@@ -127,6 +144,8 @@ const runAgentSdk: RunAgent = async (systemPrompt, userMsg, opts) => {
       usage = {
         input_tokens: message.usage.input_tokens,
         output_tokens: message.usage.output_tokens,
+        cache_read_input_tokens: message.usage.cache_read_input_tokens ?? 0,
+        cache_creation_input_tokens: message.usage.cache_creation_input_tokens ?? 0,
         total_cost_usd: message.total_cost_usd,
       };
     }
@@ -159,6 +178,9 @@ function addUsage(a: AgentUsage, b: AgentUsage): AgentUsage {
   return {
     input_tokens: a.input_tokens + b.input_tokens,
     output_tokens: a.output_tokens + b.output_tokens,
+    cache_read_input_tokens: a.cache_read_input_tokens + b.cache_read_input_tokens,
+    cache_creation_input_tokens:
+      a.cache_creation_input_tokens + b.cache_creation_input_tokens,
     total_cost_usd: a.total_cost_usd + b.total_cost_usd,
   };
 }
@@ -240,7 +262,11 @@ export async function runBrief(
     generated_at: d.now().toISOString(),
   };
 
-  // 5 — persist.
-  const { jsonPath, mdPath } = d.persistBrief(finalized, { force });
+  // 5 — persist. Thread tracked_lifts so per-lift metric keys canonicalize
+  // (store/queries.ts) instead of fragmenting on the verbose Hevy title.
+  const { jsonPath, mdPath } = d.persistBrief(finalized, {
+    force,
+    trackedLifts: config.tracked_lifts,
+  });
   return { status: "ok", brief: finalized, usage, jsonPath, mdPath };
 }

@@ -40,9 +40,31 @@ function slug(lift: string): string {
     .replace(/^_+|_+$/g, "");
 }
 
+/** athlete.json `tracked_lifts`: canonical lift name -> matching title substrings. */
+export type TrackedLifts = Record<string, string[]>;
+
+// The metric key for a per-lift top set. The model writes the full Hevy exercise
+// title into `loads[].lift` ("Rumänisches Kreuzheben (Langhantel)"), which is
+// verbose AND unstable across days — splitting a lift's `*_top_kg` series and
+// breaking /trends. So when the title matches a configured `tracked_lifts`
+// substring set we key the metric off that canonical name instead; otherwise we
+// fall back to slugifying the raw title (M2 carry-over from the live M1 run).
+// The verbose title stays in the JSON/Markdown — only the metric KEY is canonicalized.
+function liftMetricKey(lift: string, tracked?: TrackedLifts): string {
+  if (tracked) {
+    const hay = lift.toLowerCase();
+    for (const [canonical, substrings] of Object.entries(tracked)) {
+      if (substrings.some((s) => hay.includes(s.toLowerCase()))) {
+        return `${slug(canonical)}_top_kg`;
+      }
+    }
+  }
+  return `${slug(lift)}_top_kg`;
+}
+
 // The numeric readiness inputs that become metrics (nightly_recharge is text,
 // so it lives only in the JSON blob, not the REAL-valued metrics series).
-function metricRows(brief: Brief): Array<{ key: string; value: number }> {
+function metricRows(brief: Brief, tracked?: TrackedLifts): Array<{ key: string; value: number }> {
   const rows: Array<{ key: string; value: number }> = [
     { key: "readiness", value: brief.readiness.score },
   ];
@@ -58,7 +80,7 @@ function metricRows(brief: Brief): Array<{ key: string; value: number }> {
     if (value !== null) rows.push({ key, value });
   }
   for (const load of brief.loads) {
-    const key = `${slug(load.lift)}_top_kg`;
+    const key = liftMetricKey(load.lift, tracked);
     if (key !== "_top_kg") rows.push({ key, value: load.kg });
   }
   if (brief.run !== null) rows.push({ key: "distance_km", value: brief.run.distance_km });
@@ -66,7 +88,11 @@ function metricRows(brief: Brief): Array<{ key: string; value: number }> {
   return rows;
 }
 
-export function insertBrief(db: DB, brief: Brief): void {
+export function insertBrief(
+  db: DB,
+  brief: Brief,
+  opts: { trackedLifts?: TrackedLifts } = {},
+): void {
   const upsertBrief = db.prepare(`
     INSERT OR REPLACE INTO briefs (
       date, generated_at, engine, model,
@@ -105,7 +131,7 @@ export function insertBrief(db: DB, brief: Brief): void {
     // Replace (not merge) so a forced re-gen with different lifts cannot leave
     // stale per-lift metrics behind.
     deleteMetrics.run(b.date);
-    for (const { key, value } of metricRows(b)) {
+    for (const { key, value } of metricRows(b, opts.trackedLifts)) {
       insertMetric.run(b.date, key, value);
     }
   });

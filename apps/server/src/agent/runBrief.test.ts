@@ -74,7 +74,13 @@ function fakeAgent(responses: Array<{ text: string; sessionId?: string }>): {
     i += 1;
     const result: AgentResult = {
       text: r.text,
-      usage: { input_tokens: 100, output_tokens: 50, total_cost_usd: 0.01 },
+      usage: {
+        input_tokens: 100,
+        output_tokens: 50,
+        cache_read_input_tokens: 2000,
+        cache_creation_input_tokens: 0,
+        total_cost_usd: 0.01,
+      },
       sessionId: r.sessionId ?? "sess",
     };
     return result;
