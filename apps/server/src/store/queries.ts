@@ -1,0 +1,127 @@
+// SQL access to the brief store. insertBrief() writes the briefs row and
+// explodes the queryable subset into the metrics time series (spec 01 §4); the
+// trends reader is pure SQL with no model involvement, ever.
+import type { DB } from "./db.js";
+import { BriefV1, type Brief } from "./briefSchema.js";
+
+type BriefRow = { json: string };
+type MetricRow = { date: string; value: number };
+
+export function briefExists(db: DB, date: string): boolean {
+  return db.prepare("SELECT 1 FROM briefs WHERE date = ?").get(date) !== undefined;
+}
+
+export function getBrief(db: DB, date: string): Brief | null {
+  const row = db.prepare("SELECT json FROM briefs WHERE date = ?").get(date) as
+    | BriefRow
+    | undefined;
+  return row ? (JSON.parse(row.json) as Brief) : null;
+}
+
+export function getLatestBrief(db: DB): Brief | null {
+  const row = db
+    .prepare("SELECT json FROM briefs ORDER BY date DESC LIMIT 1")
+    .get() as BriefRow | undefined;
+  return row ? (JSON.parse(row.json) as Brief) : null;
+}
+
+export function listBriefDates(db: DB): string[] {
+  const rows = db.prepare("SELECT date FROM briefs ORDER BY date").all() as Array<{
+    date: string;
+  }>;
+  return rows.map((r) => r.date);
+}
+
+// canonical lift name -> metric-key-safe slug ("Weighted Chin-Up" -> "weighted_chin_up").
+function slug(lift: string): string {
+  return lift
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+// The numeric readiness inputs that become metrics (nightly_recharge is text,
+// so it lives only in the JSON blob, not the REAL-valued metrics series).
+function metricRows(brief: Brief): Array<{ key: string; value: number }> {
+  const rows: Array<{ key: string; value: number }> = [
+    { key: "readiness", value: brief.readiness.score },
+  ];
+  const inputs = brief.readiness.inputs;
+  const numericInputs: Array<[string, number | null]> = [
+    ["sleep_h", inputs.sleep_h],
+    ["ans_charge", inputs.ans_charge],
+    ["acute_cardio_load", inputs.acute_cardio_load],
+    ["acute_muscle_load", inputs.acute_muscle_load],
+    ["kubios_readiness", inputs.kubios_readiness],
+  ];
+  for (const [key, value] of numericInputs) {
+    if (value !== null) rows.push({ key, value });
+  }
+  for (const load of brief.loads) {
+    const key = `${slug(load.lift)}_top_kg`;
+    if (key !== "_top_kg") rows.push({ key, value: load.kg });
+  }
+  if (brief.run !== null) rows.push({ key: "distance_km", value: brief.run.distance_km });
+  // NOTE: week_km is a snapshot fact (not present on the brief) — deferred.
+  return rows;
+}
+
+export function insertBrief(db: DB, brief: Brief): void {
+  const upsertBrief = db.prepare(`
+    INSERT OR REPLACE INTO briefs (
+      date, generated_at, engine, model,
+      block_name, block_week, block_phase,
+      readiness_score, readiness_level,
+      workout_type, workout_title, hevy_routine_id, distance_km, json
+    ) VALUES (
+      @date, @generated_at, @engine, @model,
+      @block_name, @block_week, @block_phase,
+      @readiness_score, @readiness_level,
+      @workout_type, @workout_title, @hevy_routine_id, @distance_km, @json
+    )
+  `);
+  const deleteMetrics = db.prepare("DELETE FROM metrics WHERE date = ?");
+  const insertMetric = db.prepare(
+    "INSERT OR REPLACE INTO metrics (date, key, value) VALUES (?, ?, ?)",
+  );
+
+  const run = db.transaction((b: Brief) => {
+    upsertBrief.run({
+      date: b.date,
+      generated_at: b.generated_at,
+      engine: b.engine,
+      model: b.model,
+      block_name: b.block.name,
+      block_week: b.block.week,
+      block_phase: b.block.phase,
+      readiness_score: b.readiness.score,
+      readiness_level: b.readiness.level,
+      workout_type: b.workout.type,
+      workout_title: b.workout.title,
+      hevy_routine_id: b.workout.hevy_routine_id,
+      distance_km: b.run?.distance_km ?? null,
+      json: JSON.stringify(b),
+    });
+    // Replace (not merge) so a forced re-gen with different lifts cannot leave
+    // stale per-lift metrics behind.
+    deleteMetrics.run(b.date);
+    for (const { key, value } of metricRows(b)) {
+      insertMetric.run(b.date, key, value);
+    }
+  });
+  run(brief);
+}
+
+// Pure SQL over the metrics series: the most recent `days` dated points for a
+// metric, returned oldest-first (chart order). No clock, no model.
+export function trends(db: DB, metric: string, days: number): MetricRow[] {
+  const rows = db
+    .prepare(
+      "SELECT date, value FROM metrics WHERE key = ? ORDER BY date DESC LIMIT ?",
+    )
+    .all(metric, days) as MetricRow[];
+  return rows.reverse();
+}
+
+// Re-exported so callers can defensively re-validate a row read back from disk.
+export { BriefV1 };

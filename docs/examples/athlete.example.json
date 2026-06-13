@@ -30,5 +30,8 @@
     "strength": "hevy",
     "endurance": "polar",
     "recovery": "polar"
+  },
+  "hevy": {
+    "routine_folder_id": "1234567"
   }
 }

@@ -41,6 +41,14 @@ export const AthleteConfigSchema = z.object({
       recovery: z.string().optional(),
     })
     .optional(),
+  /** Hevy write-path config; routine_folder_id is threaded into the daily
+   * message so the agent files new routines into the right folder (spec 02 §3).
+   * Optional — the agent falls back to get_routine_folders when absent. */
+  hevy: z
+    .object({
+      routine_folder_id: z.string().optional(),
+    })
+    .optional(),
 });
 
 export type AthleteConfig = z.infer<typeof AthleteConfigSchema>;

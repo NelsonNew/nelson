@@ -1,0 +1,197 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Brief } from "./briefSchema.js";
+import { openDb, type DB } from "./db.js";
+import {
+  briefExists,
+  getBrief,
+  getLatestBrief,
+  insertBrief,
+  listBriefDates,
+  trends,
+} from "./queries.js";
+
+function strengthBrief(): Brief {
+  return {
+    schema_version: 1,
+    date: "2026-06-12",
+    generated_at: "2026-06-12T04:30:00.000Z",
+    engine: "agent-sdk",
+    model: "claude-sonnet-4-6",
+    block: { name: "Strength Peak W2", week: 2, phase: "volume" },
+    readiness: {
+      score: 76,
+      level: "green",
+      flags: ["rpe_drift"],
+      inputs: {
+        sleep_h: 6.4,
+        nightly_recharge: "OK",
+        ans_charge: 7.2,
+        acute_cardio_load: 45,
+        acute_muscle_load: 30,
+        kubios_readiness: null,
+      },
+    },
+    workout: {
+      type: "pull",
+      title: "Pull W2 – Kreuzheben",
+      rationale: "Kalibriert.",
+      hevy_routine_id: "ABCD1234",
+      skill_primers: [],
+      mobility_required: [],
+    },
+    loads: [
+      { lift: "deadlift", exercise_template_id: null, kg: 152.5, scheme: "4x4", rpe_target: 7.5 },
+    ],
+    run: null,
+    nutrition_note: "",
+    flags_for_user: [],
+    tomorrow_preview: "",
+  };
+}
+
+function runDayBrief(): Brief {
+  return {
+    ...strengthBrief(),
+    date: "2026-06-13",
+    workout: {
+      type: "easy_run",
+      title: "Easy Run 8 km",
+      rationale: "Locker.",
+      hevy_routine_id: null,
+      skill_primers: [],
+      mobility_required: [],
+    },
+    loads: [],
+    run: {
+      kind: "easy",
+      distance_km: 8,
+      hr_bpm: { min: 120, max: 135 },
+      strides: false,
+      surface: "road",
+      notes: "",
+    },
+  };
+}
+
+let dir: string;
+let db: DB;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "open-coach-queries-"));
+  db = openDb(join(dir, "coach.db"));
+});
+
+afterEach(() => {
+  db.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+function metricsFor(date: string): Record<string, number> {
+  const rows = db
+    .prepare("SELECT key, value FROM metrics WHERE date = ?")
+    .all(date) as Array<{ key: string; value: number }>;
+  return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+}
+
+describe("insertBrief metric explosion", () => {
+  it("explodes readiness, numeric inputs, and per-lift top sets", () => {
+    insertBrief(db, strengthBrief());
+    const m = metricsFor("2026-06-12");
+    expect(m).toMatchObject({
+      readiness: 76,
+      sleep_h: 6.4,
+      ans_charge: 7.2,
+      acute_cardio_load: 45,
+      acute_muscle_load: 30,
+      deadlift_top_kg: 152.5, // loads[].kg keyed by slugified lift name
+    });
+  });
+
+  it("slugifies the lift name into the metric key", () => {
+    const brief = strengthBrief();
+    brief.loads[0]!.lift = "Weighted Chin-Up";
+    brief.loads[0]!.kg = 22.5;
+    insertBrief(db, brief);
+    expect(metricsFor("2026-06-12")).toHaveProperty("weighted_chin_up_top_kg", 22.5);
+  });
+
+  it("omits null inputs (kubios_readiness) from metrics", () => {
+    insertBrief(db, strengthBrief());
+    expect(metricsFor("2026-06-12")).not.toHaveProperty("kubios_readiness");
+  });
+
+  it("records run distance and no lift metrics on run days", () => {
+    insertBrief(db, runDayBrief());
+    const m = metricsFor("2026-06-13");
+    expect(m).toHaveProperty("distance_km", 8);
+    expect(Object.keys(m).some((k) => k.endsWith("_top_kg"))).toBe(false);
+  });
+
+  it("replaces stale metrics on re-insert (no leftover keys)", () => {
+    insertBrief(db, strengthBrief());
+    const next = strengthBrief();
+    next.loads = [
+      { lift: "squat", exercise_template_id: null, kg: 110, scheme: "5x5", rpe_target: 8 },
+    ];
+    insertBrief(db, next);
+    const m = metricsFor("2026-06-12");
+    expect(m).toHaveProperty("squat_top_kg", 110);
+    expect(m).not.toHaveProperty("deadlift_top_kg"); // old lift key gone
+  });
+});
+
+describe("brief row accessors", () => {
+  it("upserts the row and reads it back", () => {
+    expect(briefExists(db, "2026-06-12")).toBe(false);
+    insertBrief(db, strengthBrief());
+    expect(briefExists(db, "2026-06-12")).toBe(true);
+    expect(getBrief(db, "2026-06-12")?.workout.title).toBe("Pull W2 – Kreuzheben");
+    expect(getBrief(db, "2026-06-99")).toBeNull();
+  });
+
+  it("getLatestBrief returns the newest date; listBriefDates is sorted", () => {
+    insertBrief(db, strengthBrief()); // 2026-06-12
+    insertBrief(db, runDayBrief()); // 2026-06-13
+    expect(getLatestBrief(db)?.date).toBe("2026-06-13");
+    expect(listBriefDates(db)).toEqual(["2026-06-12", "2026-06-13"]);
+  });
+});
+
+describe("trends", () => {
+  it("returns {date,value} points oldest-first for a metric", () => {
+    const a = strengthBrief();
+    a.date = "2026-06-11";
+    a.readiness.score = 60;
+    const b = strengthBrief();
+    b.date = "2026-06-12";
+    b.readiness.score = 76;
+    insertBrief(db, a);
+    insertBrief(db, b);
+
+    expect(trends(db, "readiness", 30)).toEqual([
+      { date: "2026-06-11", value: 60 },
+      { date: "2026-06-12", value: 76 },
+    ]);
+  });
+
+  it("caps to the most recent N points", () => {
+    for (const [date, score] of [
+      ["2026-06-10", 50],
+      ["2026-06-11", 60],
+      ["2026-06-12", 76],
+    ] as const) {
+      const brief = strengthBrief();
+      brief.date = date;
+      brief.readiness.score = score;
+      insertBrief(db, brief);
+    }
+    const last2 = trends(db, "readiness", 2);
+    expect(last2).toEqual([
+      { date: "2026-06-11", value: 60 },
+      { date: "2026-06-12", value: 76 },
+    ]);
+  });
+});
