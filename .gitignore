@@ -1,6 +1,10 @@
 # All personal data lives under data/ — gitignored from day one (spec 00).
 data/
 
+# Compiled coach prompt holds personal goals — only the template
+# (coach.system.template.md) is committed (spec 03).
+apps/server/src/agent/prompts/coach.system.md
+
 node_modules/
 dist/
 *.tsbuildinfo

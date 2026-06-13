@@ -11,6 +11,7 @@ The design lives in `docs/specs/` and is the authority for all implementation. R
 1. `00-PROJECT-CONTEXT.md` — architecture, non-negotiable principles, fixed stack
 2. `01-OUTPUT-SCHEMA.md` — the Brief contract (zod schema, invariants, Markdown/SQL mirrors)
 3. `02-RUNBRIEF-CORE.md` — the runBrief engine, scheduler, Cowork inbox, failure modes
+4. `03-ONBOARDING.md` — the interview that compiles `athlete.json` + the coach prompt
 
 When code and spec conflict, the spec wins; `briefSchema.ts` is required to match spec 01 verbatim.
 
@@ -38,7 +39,7 @@ pnpm workspace (`apps/*`), Node ≥ 20, TypeScript strict with `noUncheckedIndex
 - `apps/web` — React + Vite PWA dashboard. Placeholder, not yet scaffolded. Renders persisted Briefs only.
 - `data/` — personal data, gitignored, created at runtime (`briefs/`, `coach.db`, `inbox/`).
 
-**Current state:** implemented so far: the Brief contract (`apps/server/src/store/briefSchema.ts`), extraction/repair glue (`apps/server/src/agent/extractBrief.ts`), and the full snapshot read side (`apps/server/src/connectors/`: normalized capability interfaces in `sources.ts`, Hevy/Polar REST connectors, provider registry, `athleteConfig.ts` for `data/athlete.json` — template in `docs/examples/athlete.example.json` — and `buildSnapshot()`/`assembleSnapshot()` in `snapshot.ts`), all with tests. Engine (`runBrief`), scheduler, store, inbox, and web app are spec'd but not yet built.
+**Current state:** implemented so far: the Brief contract (`apps/server/src/store/briefSchema.ts`), extraction/repair glue (`apps/server/src/agent/extractBrief.ts`), and the full snapshot read side (`apps/server/src/connectors/`: normalized capability interfaces in `sources.ts`, Hevy/Polar REST connectors, provider registry, `athleteConfig.ts` for `data/athlete.json` — template in `docs/examples/athlete.example.json` — and `buildSnapshot()`/`assembleSnapshot()` in `snapshot.ts`), all with tests. A live `data/athlete.json` and the first compiled `apps/server/src/agent/prompts/coach.system.md` now exist (both gitignored); the onboarding interview that regenerates them is spec'd in `docs/specs/03-ONBOARDING.md` (web wizard not yet built). Engine (`runBrief`), scheduler, store, inbox, and web app are spec'd but not yet built.
 
 ### Non-negotiable principles (from spec 00)
 
