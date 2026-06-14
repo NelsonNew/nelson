@@ -1,0 +1,474 @@
+/* nelson — instrument / cockpit dashboard skin.
+   A precision performance instrument: near-black panel, graph-paper grid, mono
+   numerics on phosphor cyan chrome. Renders persisted Briefs only (principle 2);
+   this file is purely presentational. Class names mirror the components so the
+   markup (and the tests' DOM text) stay stable — casing is CSS-only. */
+
+:root {
+  --bg: #080b11; /* near-black instrument panel */
+  --surface: #0f141c; /* panel card */
+  --surface-2: #161d28; /* nested surface / bar track */
+  --border: #1e2733; /* hairline */
+  --border-bright: #2a3644;
+  --text: #e7edf4;
+  --muted: #8593a6;
+  --grid: rgba(120, 140, 170, 0.045); /* graph-paper grid lines */
+  --accent: #2dd4e6; /* phosphor cyan — brand chrome, non-semantic */
+  --accent-dim: #103e45;
+  --green: #46d17f; /* readiness: go    (kept clearly green vs cyan) */
+  --yellow: #f2c14e; /* readiness: caution */
+  --red: #fb5e5e; /* readiness: stop / fault */
+
+  --font-mono: "Spline Sans Mono Variable", ui-monospace, "SFMono-Regular",
+    Menlo, monospace;
+  --font-sans: "Spline Sans Variable", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Layered panel: faint cyan glow at the top, graph-paper grid, fixed so the
+   instrument surface stays put as the page scrolls. */
+body {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: 1.55;
+  background-color: var(--bg);
+  background-image: radial-gradient(
+      120% 80% at 50% -8%,
+      rgba(45, 212, 230, 0.06),
+      transparent 60%
+    ),
+    repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 34px),
+    repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px 34px);
+  background-attachment: fixed;
+}
+
+/* Soft radial vignette + a ~2% scanline overlay — fixed, behind the content. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+body::before {
+  background: radial-gradient(120% 100% at 50% 0%, transparent 52%, rgba(0, 0, 0, 0.55));
+}
+body::after {
+  opacity: 0.4;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.02) 0 1px,
+    transparent 1px 3px
+  );
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 1.75rem 1rem 4rem;
+}
+
+/* Telemetry header: status dot + wordmark left, date right, ruled tick divider. */
+.app-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+  padding-bottom: 0.9rem;
+  animation: rise 0.5s ease both;
+}
+.app-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  /* a hairline rule with regular tick marks rising from it */
+  background: linear-gradient(var(--border-bright), var(--border-bright)) left bottom /
+      100% 1px no-repeat,
+    repeating-linear-gradient(
+      90deg,
+      var(--border-bright) 0 1px,
+      transparent 1px 28px
+    );
+  -webkit-mask: linear-gradient(180deg, transparent 0, #000 60%);
+  mask: linear-gradient(180deg, transparent 0, #000 60%);
+  opacity: 0.7;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 rgba(45, 212, 230, 0.55);
+  animation: ping 2.4s ease-out infinite;
+}
+
+.wordmark {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 1.3rem;
+  letter-spacing: 0.06em;
+  color: var(--text);
+}
+.wordmark .cursor {
+  color: var(--accent);
+  font-weight: 400;
+  margin-left: 0.04em;
+  animation: blink 1.1s step-end infinite;
+}
+
+.app-header .date {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* Gauges ------------------------------------------------------------------ */
+.gauges {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  animation: rise 0.5s ease both 0.09s;
+}
+
+@media (max-width: 520px) {
+  .gauges {
+    grid-template-columns: 1fr;
+  }
+}
+
+.gauge {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.95rem 1.05rem 1.05rem;
+}
+.gauge.warn {
+  border-color: var(--red);
+}
+
+.gauge-label,
+.section h3,
+table.loads th,
+.standby-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  color: var(--muted);
+}
+
+/* Leading accent tick on every instrument label (decorative, not DOM text). */
+.gauge-label::before,
+.section h3::before {
+  content: "› ";
+  color: var(--accent);
+}
+
+.gauge-value {
+  font-family: var(--font-mono);
+  font-size: 2.2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  margin-top: 0.35rem;
+  letter-spacing: -0.01em;
+}
+
+.gauge-bar {
+  height: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 0.55rem 0 0.45rem;
+}
+
+/* Segmented "instrument tick" fill: a repeating mask breaks the bar into bars. */
+.gauge-fill {
+  height: 100%;
+  transition: width 0.4s ease;
+  -webkit-mask: repeating-linear-gradient(
+    90deg,
+    #000 0 7px,
+    transparent 7px 10px
+  );
+  mask: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 10px);
+}
+
+.gauge-sub {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Banners ----------------------------------------------------------------- */
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-radius: 10px;
+  padding: 0.85rem 1.05rem;
+  margin-bottom: 1.25rem;
+  animation: rise 0.5s ease both 0.05s;
+}
+
+.banner-error {
+  background: rgba(251, 94, 94, 0.09);
+  border: 1px solid var(--red);
+  border-left-width: 3px;
+}
+.banner strong {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--red);
+}
+.banner-msg {
+  font-size: 0.85rem;
+  color: var(--muted);
+  word-break: break-word;
+  margin-top: 0.15rem;
+}
+
+/* Console-style buttons: transparent + accent border, inverts to fill on hover. */
+button.retry,
+button.primary {
+  flex: none;
+  background: transparent;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 0.5rem 0.95rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+button.retry:hover:not(:disabled),
+button.primary:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--bg);
+  box-shadow: 0 0 18px rgba(45, 212, 230, 0.3);
+}
+button.retry:disabled,
+button.primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Brief ------------------------------------------------------------------- */
+.brief {
+  animation: rise 0.5s ease both 0.16s;
+}
+
+.brief h2.title {
+  font-family: var(--font-mono);
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.3rem;
+}
+
+.brief .block {
+  font-family: var(--font-mono);
+  color: var(--muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  padding-bottom: 1rem;
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.section {
+  margin: 1.4rem 0;
+}
+
+.section h3 {
+  margin: 0 0 0.6rem;
+}
+
+/* Prose blocks read in the humanist sans; the coach speaks German. */
+.section p,
+.run-meta,
+.flags li,
+ul.tight li {
+  font-family: var(--font-sans);
+}
+
+table.loads {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+table.loads th,
+table.loads td {
+  text-align: left;
+  padding: 0.5rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+}
+table.loads thead th {
+  border-bottom-color: var(--border-bright);
+}
+
+table.loads th {
+  font-weight: 500;
+}
+table.loads td {
+  font-size: 0.92rem;
+}
+table.loads tbody tr:first-child td {
+  color: var(--accent);
+}
+
+.run-head {
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.run-meta {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-top: 0.15rem;
+}
+
+ul.tight {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+ul.tight li {
+  margin-bottom: 0.2rem;
+}
+
+/* Flags as caution rows: tinted strip, yellow rule, mono prefix handled in DOM. */
+.flags {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+.flags li {
+  background: rgba(242, 193, 78, 0.1);
+  border: 1px solid rgba(242, 193, 78, 0.25);
+  border-left: 3px solid var(--yellow);
+  padding: 0.55rem 0.8rem;
+  border-radius: 0 6px 6px 0;
+  margin-bottom: 0.4rem;
+  font-size: 0.88rem;
+}
+
+.rationale {
+  white-space: pre-wrap;
+}
+
+/* Standby / "no signal" panel — the empty and loading states. */
+.empty,
+.standby {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  animation: rise 0.5s ease both 0.12s;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+}
+.standby-mark {
+  font-family: var(--font-mono);
+  font-size: 1.6rem;
+  color: var(--accent);
+  animation: blink 1.1s step-end infinite;
+}
+.standby-label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+
+/* Motion -------------------------------------------------------------------
+   One orchestrated staggered load-in (header → gauges → banners → brief). */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes ping {
+  0% {
+    box-shadow: 0 0 0 0 rgba(45, 212, 230, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(45, 212, 230, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(45, 212, 230, 0);
+  }
+}
+
+/* Respect the cockpit, but kill all motion when the user asks for calm. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

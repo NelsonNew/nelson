@@ -2,5 +2,34 @@
   "name": "@open-coach/web",
   "version": "0.0.0",
   "private": true,
-  "description": "React + Vite PWA dashboard — placeholder; renders persisted Briefs only, never calls the model (spec 00, principle 2)."
+  "type": "module",
+  "description": "React + Vite PWA dashboard — renders persisted Briefs only, never calls the model (spec 00, principle 2).",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "gen-icons": "node scripts/gen-icons.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/spline-sans": "^5.2.8",
+    "@fontsource-variable/spline-sans-mono": "^5.2.8",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.0",
+    "@types/node": "^25.9.2",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "jsdom": "^26.1.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.0",
+    "vite-plugin-pwa": "^1.0.0",
+    "vitest": "^4.1.8",
+    "workbox-window": "^7.3.0"
+  }
 }
