@@ -14,6 +14,8 @@
     "gen-icons": "node scripts/gen-icons.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/spline-sans": "^5.2.8",
+    "@fontsource-variable/spline-sans-mono": "^5.2.8",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

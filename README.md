@@ -1,4 +1,4 @@
-# open-coach
+# nelson
 
 A local-first, self-hosted AI performance coach for hybrid athletes
 (strength + endurance + skills). Each morning it pulls training (Hevy) and

@@ -16,13 +16,18 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg"],
+      // Workbox's default globs omit fonts; add woff2 so the self-hosted
+      // Spline Sans (Mono) faces are precached and the PWA renders offline.
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+      },
       manifest: {
-        name: "open-coach",
-        short_name: "open-coach",
-        description: "Local-first AI performance coach for hybrid athletes.",
+        name: "nelson",
+        short_name: "nelson",
+        description: "Dein lokaler KI-Performance-Coach.",
         lang: "de",
-        theme_color: "#0f172a",
-        background_color: "#0f172a",
+        theme_color: "#080B11",
+        background_color: "#080B11",
         display: "standalone",
         start_url: "/",
         icons: [

@@ -8,7 +8,7 @@ const usd = new Intl.NumberFormat("de-DE", {
 
 export function CreditGauge({ usage }: { usage: UsageResponse }) {
   const pct = Math.max(0, Math.min(100, Math.round(usage.fraction * 100)));
-  const color = usage.credit_low ? "var(--red)" : "var(--blue)";
+  const color = usage.credit_low ? "var(--red)" : "var(--accent)";
   return (
     <div className={`gauge${usage.credit_low ? " warn" : ""}`}>
       <div className="gauge-label">Guthaben (Schätzung)</div>

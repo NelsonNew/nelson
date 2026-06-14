@@ -59,7 +59,15 @@ export default function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>open-coach</h1>
+        <div className="brand">
+          <span className="status-dot" aria-hidden="true" />
+          <h1 className="wordmark">
+            nelson
+            <span className="cursor" aria-hidden="true">
+              ▮
+            </span>
+          </h1>
+        </div>
         <span className="date">{dateFmt.format(new Date())}</span>
       </header>
 
@@ -94,11 +102,19 @@ export default function App() {
       )}
 
       {loading ? (
-        <p className="muted">Lade…</p>
+        <div className="standby">
+          <div className="standby-mark" aria-hidden="true">
+            ▮
+          </div>
+          <p className="muted">Lade…</p>
+        </div>
       ) : brief !== null ? (
         <BriefView brief={brief} />
       ) : (
         <div className="empty">
+          <div className="standby-mark" aria-hidden="true">
+            ▮
+          </div>
           <p>Noch kein Brief.</p>
           <button
             className="primary"

@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#0f172a" />
-  <circle cx="256" cy="256" r="150" fill="none" stroke="#1e293b" stroke-width="56" />
-  <circle
-    cx="256" cy="256" r="150" fill="none"
-    stroke="#22c55e" stroke-width="56" stroke-linecap="round"
-    stroke-dasharray="942" stroke-dashoffset="282"
-    transform="rotate(-90 256 256)" />
+  <rect width="512" height="512" rx="96" fill="#080B11" />
+  <!-- squared lowercase "n" (left stem + top bar + right stem) + underscore
+       cursor — all rectangles, echoing the nelson▮ wordmark. -->
+  <g fill="#2DD4E6">
+    <rect x="112" y="154" width="61" height="195" />
+    <rect x="112" y="154" width="185" height="61" />
+    <rect x="236" y="154" width="61" height="195" />
+    <rect x="323" y="318" width="77" height="31" />
+  </g>
 </svg>
