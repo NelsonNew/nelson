@@ -204,6 +204,38 @@ Document in `docs/COWORK_MODE.md`: the user's Cowork scheduled task uses the
 same coach prompt + output contract, but writes the JSON to the inbox folder
 (e.g. via the synced filesystem) instead of being called by this server.
 
+## 7b. Deep-Dive engine (on-click, read-only second tier)
+
+The daily brief stays lean (principle #1). On top of it sits an opt-in, **billed,
+cached** drill-down: when the user deliberately clicks "Mehr Details" on a brief
+section, `runDeepDive()` (`agent/runDeepDive.ts`) invokes the model **once** for
+vertiefte Analyse and persists the prose, so repeat views cost nothing. This is
+the documented, narrow **exception to principle #2** ("render never calls the
+model"): the *automatic* render still never does — only an explicit user action
+spends, and only on the first generation per `(date, section)`.
+
+- **Sections:** `recovery | session | week | progress` (mirror the dashboard's four
+  drill-downs).
+- **Cache guard (bit 0):** `getDeepDive(date, section)` hit → return it with
+  `ZERO_USAGE`, no model call (mirrors `runBrief`'s skip guard). `force` bypasses.
+- **Context:** the persisted brief (required; missing ⇒ `failed`), a fresh
+  `buildSnapshot()`, and the **full** history series for the section via `trends()`
+  (recovery → `sleep_h`/`ans_charge`/`readiness`/`acute_cardio_load`; progress →
+  per-lift `<slug>_top_kg` + `distance_km`; week/session → block + recent workouts
+  from the snapshot). Opt-in, so it affords more tokens than the daily brief.
+- **Prompt:** the coach persona (`buildCoachPrompt()`, the shared "coach half") + a
+  deep-dive override (`prompts/deepdive.system.md` + per-section focus in code) that
+  **replaces the OUTPUT CONTRACT** → free German prose, **no JSON/sentinels, no
+  tools**. The SDK call is **read-only** (`allowedTools: []`, `mcpServers: {}`) via
+  the shared `runAgentSdk` (`agent/agentSdk.ts`).
+- **Persistence & accounting:** `insertDeepDive()` stores `text` + `cost_usd` in the
+  `deepdives` cache table (spec 01 §4). The route accumulates the run's usage via the
+  same `recordRun({usage})` as `/generate`, so the credit gauge stays honest.
+- **Routes:** `POST /deepdive {date,section,force?}` (generate or return cached;
+  400 on bad date/section, 500 on engine failure) and `GET /deepdive?date=` (pure
+  read of cached sections, for pre-expansion). Deep-dives are **supplementary** —
+  never part of the Brief contract (spec 01).
+
 ## 8. Failure modes (handle all of these explicitly)
 
 | Failure | Detection | Behaviour |

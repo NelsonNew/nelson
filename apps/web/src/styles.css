@@ -401,6 +401,79 @@ ul.tight li {
   white-space: pre-wrap;
 }
 
+/* Readiness evidence chips: inputs as neutral mono pills, flags tinted caution.
+   Mirrors the .flags caution colour so the two readiness rows read as one set. */
+.chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+.chip {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border-bright);
+  border-radius: 999px;
+  padding: 0.25rem 0.6rem;
+}
+.chip-flag {
+  color: var(--yellow);
+  background: rgba(242, 193, 78, 0.1);
+  border-color: rgba(242, 193, 78, 0.35);
+}
+
+/* On-click deep-dive: a low-key ghost toggle under each section, plus the
+   generated prose. Deliberately quieter than the primary actions — it spends
+   credit, so the "kostet Tokens" hint keeps that explicit. */
+.deepdive {
+  margin-top: 0.7rem;
+}
+.deepdive-toggle {
+  background: transparent;
+  color: var(--muted);
+  border: 1px dashed var(--border-bright);
+  border-radius: 6px;
+  padding: 0.3rem 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.deepdive-toggle:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.deepdive-toggle:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.deepdive-hint {
+  opacity: 0.7;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.deepdive-text {
+  font-family: var(--font-sans);
+  white-space: pre-wrap;
+  border-left: 2px solid var(--accent-dim);
+  padding-left: 0.85rem;
+  margin: 0 0 0.6rem;
+  color: var(--text);
+}
+.deepdive-error {
+  font-family: var(--font-sans);
+  color: var(--red);
+  font-size: 0.85rem;
+  margin: 0.4rem 0 0;
+}
+
 /* Standby / "no signal" panel — the empty and loading states. */
 .empty,
 .standby {

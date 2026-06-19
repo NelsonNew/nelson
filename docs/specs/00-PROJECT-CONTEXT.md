@@ -57,6 +57,14 @@ No third-party token handling. Each user authenticates their own subscription vi
    valid Brief JSON is a legitimate engine. The dashboard and trends NEVER call
    the model — they render persisted data only. Zero tokens for display.
 
+   **Two-tier model.** Tier 1 is the cheap automatic daily brief above. Tier 2 is
+   an opt-in, **billed, cached on-click deep-dive** per brief section
+   (`runDeepDive`, spec 02 §7b): a deliberate user click invokes the model once
+   for depth on demand, and the result is persisted, so repeat views cost nothing.
+   This is the **only** model call a user action triggers from the dashboard
+   besides `/generate`; the automatic render still never calls the model. Deep-dives
+   are supplementary — never part of the Brief contract (spec 01).
+
 3. **Local-first, single user per install.** SQLite + flat files under `data/`
    (gitignored). Markdown briefs carry YAML frontmatter so an Obsidian vault can
    point at `data/briefs/` and query via Dataview.

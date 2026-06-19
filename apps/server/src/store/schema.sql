@@ -21,3 +21,13 @@ CREATE TABLE IF NOT EXISTS metrics (    -- flattened time series for trends
   value REAL,
   PRIMARY KEY (date, key)
 );
+
+-- On-click deep-dives (spec 02 §"Deep-Dive engine"): a billed, persisted, cached
+-- second tier on top of the cheap daily Brief. Supplementary — NOT part of the
+-- Brief contract (spec 01). Cached per (date, section) so a repeat view of an
+-- existing deep-dive costs nothing (the documented exception to principle #2).
+CREATE TABLE IF NOT EXISTS deepdives (
+  date TEXT NOT NULL, section TEXT NOT NULL, text TEXT NOT NULL,
+  generated_at TEXT NOT NULL, cost_usd REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (date, section)
+);

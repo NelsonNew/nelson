@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { buildApp, type AppDeps } from "./app.js";
 import type { Brief } from "./store/briefSchema.js";
 import type { RunBriefArgs, RunBriefResult } from "./agent/runBrief.js";
+import type { RunDeepDiveArgs, RunDeepDiveResult } from "./agent/runDeepDive.js";
 import { openDb, type DB } from "./store/db.js";
 import { insertBrief } from "./store/queries.js";
 import { defaultState, writeState } from "./state.js";
@@ -46,6 +47,8 @@ function brief(over: Partial<Brief> = {}): Brief {
     nutrition_note: "",
     flags_for_user: [],
     tomorrow_preview: "",
+    week_focus: "",
+    progress_note: "",
     ...over,
   };
 }
@@ -53,6 +56,7 @@ function brief(over: Partial<Brief> = {}): Brief {
 let dir: string;
 let db: DB;
 let runBrief: Mock<(args: RunBriefArgs) => Promise<RunBriefResult>>;
+let runDeepDive: Mock<(args: RunDeepDiveArgs) => Promise<RunDeepDiveResult>>;
 let app: FastifyInstance;
 
 function makeApp(over: Partial<AppDeps> = {}): FastifyInstance {
@@ -63,6 +67,7 @@ function makeApp(over: Partial<AppDeps> = {}): FastifyInstance {
     budgetUsd: 20,
     now: () => new Date("2026-06-14T07:00:00.000Z"),
     runBrief,
+    runDeepDive,
     ...over,
   };
   return buildApp(deps);
@@ -72,6 +77,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "open-coach-app-"));
   db = openDb(join(dir, "coach.db"));
   runBrief = vi.fn<(args: RunBriefArgs) => Promise<RunBriefResult>>();
+  runDeepDive = vi.fn<(args: RunDeepDiveArgs) => Promise<RunDeepDiveResult>>();
   app = makeApp();
 });
 afterEach(async () => {

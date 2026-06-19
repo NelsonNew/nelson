@@ -8,10 +8,16 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { dataDir, env } from "./config/env.js";
 import { db as defaultDb, type DB } from "./store/db.js";
 import { runBrief, type RunBriefArgs, type RunBriefResult } from "./agent/runBrief.js";
+import {
+  runDeepDive,
+  type RunDeepDiveArgs,
+  type RunDeepDiveResult,
+} from "./agent/runDeepDive.js";
 import { registerBriefRoutes } from "./routes/brief.js";
 import { registerGenerateRoutes } from "./routes/generate.js";
 import { registerUsageRoutes } from "./routes/usage.js";
 import { registerTrendsRoutes } from "./routes/trends.js";
+import { registerDeepDiveRoutes } from "./routes/deepdive.js";
 
 export type AppDeps = {
   db: DB;
@@ -20,6 +26,7 @@ export type AppDeps = {
   budgetUsd: number;
   now: () => Date;
   runBrief: (args: RunBriefArgs) => Promise<RunBriefResult>;
+  runDeepDive: (args: RunDeepDiveArgs) => Promise<RunDeepDiveResult>;
 };
 
 export function defaultAppDeps(): AppDeps {
@@ -30,6 +37,7 @@ export function defaultAppDeps(): AppDeps {
     budgetUsd: env.AGENT_SDK_BUDGET_USD,
     now: () => new Date(),
     runBrief: (args) => runBrief(args),
+    runDeepDive: (args) => runDeepDive(args),
   };
 }
 
@@ -57,5 +65,6 @@ export function buildApp(deps: AppDeps = defaultAppDeps()): FastifyInstance {
   registerGenerateRoutes(app, deps);
   registerUsageRoutes(app, deps);
   registerTrendsRoutes(app, deps);
+  registerDeepDiveRoutes(app, deps);
   return app;
 }

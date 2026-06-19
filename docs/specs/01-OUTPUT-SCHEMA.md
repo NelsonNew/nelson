@@ -189,11 +189,24 @@ CREATE TABLE IF NOT EXISTS metrics (    -- flattened time series for trends
   value REAL,
   PRIMARY KEY (date, key)
 );
+
+CREATE TABLE IF NOT EXISTS deepdives (  -- on-click deep-dive cache (spec 02 §7b)
+  date TEXT NOT NULL, section TEXT NOT NULL, text TEXT NOT NULL,
+  generated_at TEXT NOT NULL, cost_usd REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (date, section)
+);
 ```
 
 `insertBrief()` writes the row, then explodes `readiness.inputs` and per-lift top
 sets into `metrics`. Trends endpoints (`GET /trends?metric=...&days=...`) are pure
 SQL — **no model involvement, ever**.
+
+**Deep-dives are supplementary, not the contract.** The `deepdives` table caches
+the on-click drill-down prose (spec 02 §7b) — a separate, billed, cached second
+tier. It is **not** part of the Brief contract: the Brief (JSON/Markdown/`briefs`
+row) stays the single stable interface that engines produce and the dashboard
+renders. Deep-dive rows are free-text analysis keyed by `(date, section)`, never
+parsed or validated as a Brief.
 
 ## 5. Versioning
 

@@ -7,9 +7,12 @@ import { openDb, type DB } from "./db.js";
 import {
   briefExists,
   getBrief,
+  getDeepDive,
   getLatestBrief,
   insertBrief,
+  insertDeepDive,
   listBriefDates,
+  listDeepDiveSections,
   trends,
 } from "./queries.js";
 
@@ -49,6 +52,8 @@ function strengthBrief(): Brief {
     nutrition_note: "",
     flags_for_user: [],
     tomorrow_preview: "",
+    week_focus: "",
+    progress_note: "",
   };
 }
 
@@ -196,6 +201,47 @@ describe("brief row accessors", () => {
     insertBrief(db, runDayBrief()); // 2026-06-13
     expect(getLatestBrief(db)?.date).toBe("2026-06-13");
     expect(listBriefDates(db)).toEqual(["2026-06-12", "2026-06-13"]);
+  });
+});
+
+describe("deep-dive cache", () => {
+  it("roundtrips a deep-dive and lists it by section", () => {
+    expect(getDeepDive(db, "2026-06-12", "recovery")).toBeNull();
+    insertDeepDive(db, {
+      date: "2026-06-12",
+      section: "recovery",
+      text: "Deine HRV liegt seit zwei Wochen niedrig …",
+      generated_at: "2026-06-12T05:00:00.000Z",
+      cost_usd: 0.07,
+    });
+    const got = getDeepDive(db, "2026-06-12", "recovery");
+    expect(got).toMatchObject({ section: "recovery", cost_usd: 0.07 });
+    expect(got?.text).toContain("HRV");
+  });
+
+  it("INSERT OR REPLACE overwrites the same (date, section)", () => {
+    const base = {
+      date: "2026-06-12",
+      section: "progress" as const,
+      generated_at: "2026-06-12T05:00:00.000Z",
+      cost_usd: 0.05,
+    };
+    insertDeepDive(db, { ...base, text: "alt" });
+    insertDeepDive(db, { ...base, text: "neu", cost_usd: 0.06 });
+    expect(getDeepDive(db, "2026-06-12", "progress")?.text).toBe("neu");
+    // one row, not two
+    expect(listDeepDiveSections(db, "2026-06-12")).toHaveLength(1);
+  });
+
+  it("lists every cached section for a date, ordered by section", () => {
+    const at = "2026-06-12T05:00:00.000Z";
+    insertDeepDive(db, { date: "2026-06-12", section: "week", text: "w", generated_at: at, cost_usd: 0 });
+    insertDeepDive(db, { date: "2026-06-12", section: "recovery", text: "r", generated_at: at, cost_usd: 0 });
+    insertDeepDive(db, { date: "2026-06-13", section: "session", text: "s", generated_at: at, cost_usd: 0 });
+    expect(listDeepDiveSections(db, "2026-06-12").map((d) => d.section)).toEqual([
+      "recovery",
+      "week",
+    ]);
   });
 });
 

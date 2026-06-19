@@ -114,6 +114,10 @@ export function renderBriefMarkdown(brief: Brief): string {
     blocks.push(brief.flags_for_user.map((f) => `> ⚠️ ${f}`).join("\n"));
   }
 
+  if (brief.week_focus.trim() !== "") {
+    blocks.push(`## Wochenfokus\n${brief.week_focus}`);
+  }
+
   if (brief.loads.length > 0) {
     blocks.push(loadsTable(brief));
   } else if (brief.run !== null) {
@@ -131,6 +135,10 @@ export function renderBriefMarkdown(brief: Brief): string {
   }
 
   blocks.push(`## Begründung\n${brief.workout.rationale}`);
+
+  if (brief.progress_note.trim() !== "") {
+    blocks.push(`## Fortschritt\n${brief.progress_note}`);
+  }
 
   if (brief.tomorrow_preview.trim() !== "") {
     blocks.push(`## Morgen (Vorschau)\n${brief.tomorrow_preview}`);

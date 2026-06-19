@@ -46,6 +46,8 @@ function validBrief(): Brief {
     nutrition_note: "",
     flags_for_user: [],
     tomorrow_preview: "",
+    week_focus: "",
+    progress_note: "",
   };
 }
 

@@ -17,6 +17,11 @@ import {
   workoutTypeFromTitle,
   type SnapshotInputs,
 } from "./snapshot.js";
+import {
+  EMPTY_PROGRESS,
+  type MetricHistory,
+  type SeriesPoint,
+} from "../agent/insights.js";
 
 const DATE = "2026-06-12"; // window = [2026-06-05, 2026-06-11]
 
@@ -52,9 +57,14 @@ function inputs(overrides: Partial<SnapshotInputs> = {}): SnapshotInputs {
     recharges: [],
     dailyLoad: null,
     activityYesterday: null,
+    progress: EMPTY_PROGRESS,
     dataGaps: [],
     ...overrides,
   };
+}
+
+function fakeHistory(series: Record<string, SeriesPoint[]> = {}): MetricHistory {
+  return { series: (key) => series[key] ?? [] };
 }
 
 function set(
@@ -484,7 +494,7 @@ describe("buildSnapshot", () => {
       },
     });
 
-    const snapshot = await buildSnapshot(DATE, { sources, config: config() });
+    const snapshot = await buildSnapshot(DATE, { sources, config: config(), history: fakeHistory() });
 
     expect(snapshot.data_gaps).toEqual([]);
     expect(snapshot.last7d.workouts).toHaveLength(1);
@@ -501,7 +511,7 @@ describe("buildSnapshot", () => {
     sources.strength = { strengthWorkouts };
     sources.recovery = { ...sources.recovery, dailyActivity };
 
-    await buildSnapshot(DATE, { sources, config: config() });
+    await buildSnapshot(DATE, { sources, config: config(), history: fakeHistory() });
 
     expect(strengthWorkouts).toHaveBeenCalledWith("2026-05-13");
     expect(dailyActivity).toHaveBeenCalledWith("2026-06-11");
@@ -515,7 +525,7 @@ describe("buildSnapshot", () => {
     const sources = fakeSources();
     sources.recovery = { ...sources.recovery, dailyLoad };
 
-    const snapshot = await buildSnapshot(DATE, { sources, config: config() });
+    const snapshot = await buildSnapshot(DATE, { sources, config: config(), history: fakeHistory() });
 
     expect(dailyLoad).toHaveBeenNthCalledWith(1, DATE);
     expect(dailyLoad).toHaveBeenNthCalledWith(2, "2026-06-11");
@@ -534,7 +544,7 @@ describe("buildSnapshot", () => {
       },
     });
 
-    const snapshot = await buildSnapshot(DATE, { sources, config: config() });
+    const snapshot = await buildSnapshot(DATE, { sources, config: config(), history: fakeHistory() });
 
     expect(snapshot.last7d.workouts).toEqual([]);
     expect(snapshot.last7d.runs).toHaveLength(1); // other sources unaffected
@@ -556,7 +566,7 @@ describe("buildSnapshot", () => {
       },
     };
 
-    const snapshot = await buildSnapshot(DATE, { sources, config: config() });
+    const snapshot = await buildSnapshot(DATE, { sources, config: config(), history: fakeHistory() });
 
     expect(snapshot.date).toBe(DATE);
     expect(snapshot.recovery.sleep_h).toBeNull();
@@ -575,11 +585,57 @@ describe("buildSnapshot", () => {
   });
 });
 
+describe("progress", () => {
+  it("reduces injected history into trajectory signals and stays under budget", async () => {
+    const history = fakeHistory({
+      deadlift_top_kg: [
+        { date: "2026-05-01", value: 180 },
+        { date: "2026-05-15", value: 185 },
+        { date: "2026-06-01", value: 195 },
+        { date: "2026-06-10", value: 200 },
+      ],
+      readiness: [
+        { date: "2026-06-01", value: 80 },
+        { date: "2026-06-10", value: 60 },
+      ],
+    });
+
+    const snapshot = await buildSnapshot(DATE, {
+      sources: fakeSources(),
+      config: config(),
+      history,
+    });
+
+    const deadlift = snapshot.progress.lifts.find((l) => l.lift === "deadlift");
+    expect(deadlift).toMatchObject({ latest_kg: 200, direction: "rising" });
+    expect(snapshot.progress.readiness_dir).toBe("falling");
+
+    // squat is tracked but unseen in history → neutral, never invented.
+    const squat = snapshot.progress.lifts.find((l) => l.lift === "squat");
+    expect(squat).toMatchObject({ latest_kg: null, delta: null, direction: null });
+
+    expect(snapshot.progress.days_to_event).toEqual([
+      { label: "Hyrox Berlin", days: diffDays("2026-08-30", DATE) },
+    ]);
+    expect(estimateTokens(snapshot)).toBeLessThanOrEqual(2500);
+  });
+
+  it("is neutral/empty when no history is available", async () => {
+    const snapshot = await buildSnapshot(DATE, {
+      sources: fakeSources(),
+      config: config(),
+      history: fakeHistory(),
+    });
+    expect(snapshot.progress.readiness_dir).toBeNull();
+    expect(snapshot.progress.lifts.every((l) => l.direction === null)).toBe(true);
+  });
+});
+
 describe("resolveSources", () => {
   it("notes missing credentials as data gaps instead of crashing the run", async () => {
     const sources = resolveSources(config(), {}); // no env keys at all
 
-    const snapshot = await buildSnapshot(DATE, { sources, config: config() });
+    const snapshot = await buildSnapshot(DATE, { sources, config: config(), history: fakeHistory() });
 
     expect(snapshot.data_gaps.join("\n")).toContain("HEVY_API_KEY not set");
     expect(snapshot.data_gaps.join("\n")).toContain("POLAR_ACCESS_TOKEN not set");

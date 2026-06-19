@@ -78,6 +78,8 @@ export type Brief = {
   nutrition_note: string;
   flags_for_user: string[];
   tomorrow_preview: string;
+  week_focus: string;
+  progress_note: string;
 };
 
 // ---------------------------------------------------------------------------
@@ -125,3 +127,34 @@ export type TrendsResponse = {
   days: number;
   points: TrendPoint[];
 };
+
+// ---------------------------------------------------------------------------
+// On-click deep-dives (apps/server/src/routes/deepdive.ts). Supplementary to the
+// Brief — a billed, cached drill-down per section, not part of the Brief
+// contract. Mirrors runDeepDive's DeepDiveSection.
+
+export type DeepDiveSection = "recovery" | "session" | "week" | "progress";
+
+/** One persisted deep-dive (a GET /deepdive sections[] item). */
+export type DeepDive = {
+  section: DeepDiveSection;
+  text: string;
+  generated_at: string;
+};
+
+/** GET /deepdive?date= — the cached deep-dives for a date. */
+export type DeepDivesResponse = {
+  date: string;
+  sections: DeepDive[];
+};
+
+/** POST /deepdive outcomes. */
+export type DeepDiveResponse =
+  | {
+      status: "ok";
+      section: DeepDiveSection;
+      text: string;
+      cached: boolean;
+      generated_at: string;
+    }
+  | { status: "failed"; error: string };

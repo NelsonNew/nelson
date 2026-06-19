@@ -128,6 +128,15 @@ describe("BriefV1 schema", () => {
     expect(parsed.tomorrow_preview).toBe("");
   });
 
+  it("parses an older brief without the trajectory fields and defaults them to ''", () => {
+    const input: Record<string, unknown> = strengthBrief();
+    expect("week_focus" in input).toBe(false);
+    expect("progress_note" in input).toBe(false);
+    const parsed = BriefV1.parse(input);
+    expect(parsed.week_focus).toBe("");
+    expect(parsed.progress_note).toBe("");
+  });
+
   it("applies defaults inside run (strides, surface, notes)", () => {
     const input = easyRunBrief();
     input.run = {
@@ -197,9 +206,15 @@ describe("BriefV1 schema", () => {
     expect(() => BriefV1.parse(input)).toThrow(ZodError);
   });
 
-  it("rejects a rationale longer than 600 characters", () => {
+  it("accepts a rationale up to 1200 characters", () => {
     const input = strengthBrief();
-    input.workout.rationale = "x".repeat(601);
+    input.workout.rationale = "x".repeat(1200);
+    expect(() => BriefV1.parse(input)).not.toThrow();
+  });
+
+  it("rejects a rationale longer than 1200 characters", () => {
+    const input = strengthBrief();
+    input.workout.rationale = "x".repeat(1201);
     expect(() => BriefV1.parse(input)).toThrow(ZodError);
   });
 

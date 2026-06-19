@@ -8,7 +8,7 @@ import { VitePWA } from "vite-plugin-pwa";
 // @fastify/static from the same origin — no proxy involved.
 const serverPort = process.env.PORT ?? "5599";
 const target = `http://localhost:${serverPort}`;
-const apiPaths = ["/api", "/generate", "/usage", "/trends"];
+const apiPaths = ["/api", "/generate", "/usage", "/trends", "/deepdive"];
 
 export default defineConfig({
   plugins: [

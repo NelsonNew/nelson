@@ -4,6 +4,9 @@
 // compresses it in code, and the agent only ever sees the result — never raw
 // APIs (spec 00 principle #1). All semantics here are deterministic: windows,
 // top sets, trends, and day-spacing are computed in code, not by the model.
+import { buildProgress, type MetricHistory, type Progress } from "../agent/insights.js";
+import { db } from "../store/db.js";
+import { trends } from "../store/queries.js";
 import { loadAthleteConfig, type AthleteConfig } from "./athleteConfig.js";
 import { resolveSources } from "./providers.js";
 import type {
@@ -63,6 +66,9 @@ export type SnapshotV1 = {
     yesterday_was: string;
     days_since: Record<string, number>;
   };
+  /** Trajectory reduced from the persisted metrics series (agent/insights.ts) —
+   * deterministic directions/deltas, no new fetches. Neutral when no history. */
+  progress: Progress;
   /** One note per failed source fetch (spec 02 §8) — empty on a clean run. */
   data_gaps: string[];
 };
@@ -74,6 +80,8 @@ export type SnapshotInputs = {
   recharges: RechargeReading[];
   dailyLoad: DailyLoad | null;
   activityYesterday: DailyActivity | null;
+  /** Precomputed in buildSnapshot so assembleSnapshot stays pure. */
+  progress: Progress;
   dataGaps: string[];
 };
 
@@ -337,6 +345,7 @@ export function assembleSnapshot(
       yesterday_was: yesterdayWas(yesterday, inputs.workouts, inputs.runs, config.long_run_min_km),
       days_since: daysSince(date, config, inputs.workouts, inputs.runs),
     },
+    progress: inputs.progress,
     data_gaps: [...inputs.dataGaps],
   };
 
@@ -359,12 +368,19 @@ export function assembleSnapshot(
 // missing credentials) to empty data + a data_gaps note instead of crashing
 // (spec 02 §8 — readiness handling downstream falls back to yellow).
 
+// Default trajectory source: the persisted metrics series via store trends().
+// Lazy db() so importing this module touches no disk; tests inject a fake.
+function dbHistory(): MetricHistory {
+  return { series: (key, days) => trends(db(), key, days) };
+}
+
 export async function buildSnapshot(
   date: string,
-  opts: { sources?: Sources; config?: AthleteConfig } = {},
+  opts: { sources?: Sources; config?: AthleteConfig; history?: MetricHistory } = {},
 ): Promise<SnapshotV1> {
   const config = opts.config ?? loadAthleteConfig();
   const sources = opts.sources ?? resolveSources(config);
+  const history = opts.history ?? dbHistory();
   const gaps: string[] = [];
 
   const attempt = async <T>(
@@ -417,6 +433,7 @@ export async function buildSnapshot(
     recharges,
     dailyLoad,
     activityYesterday,
+    progress: buildProgress(history, config, date),
     dataGaps: gaps,
   });
 }

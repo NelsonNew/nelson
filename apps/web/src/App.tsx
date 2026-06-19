@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { generate, getLatestBrief, getUsage } from "./api";
+import { generate, getDeepDives, getLatestBrief, getUsage } from "./api";
 import type { Brief, LastError, UsageResponse } from "./types";
-import { BriefView } from "./components/BriefView";
+import { BriefView, type DeepDiveMap } from "./components/BriefView";
 import { ReadinessGauge } from "./components/ReadinessGauge";
 import { CreditGauge } from "./components/CreditGauge";
 import { ErrorBanner, RetryButton } from "./components/ErrorBanner";
@@ -16,11 +16,14 @@ export default function App() {
   const [brief, setBrief] = useState<Brief | null>(null);
   const [lastError, setLastError] = useState<LastError>(null);
   const [usage, setUsage] = useState<UsageResponse | null>(null);
+  const [deepDives, setDeepDives] = useState<DeepDiveMap>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
 
-  // Pure reads — render persisted data only (principle 2).
+  // Pure reads — render persisted data only (principle 2). The deep-dive list is
+  // also a pure read (already-generated, cached prose); generation is the
+  // separate, deliberate POST inside BriefView.
   const refresh = useCallback(async () => {
     try {
       const [b, u] = await Promise.all([getLatestBrief(), getUsage()]);
@@ -28,6 +31,14 @@ export default function App() {
       setLastError(b.lastError);
       setUsage(u);
       setLoadError(null);
+      if (b.brief) {
+        const dd = await getDeepDives(b.brief.date);
+        const map: DeepDiveMap = {};
+        for (const d of dd.sections) map[d.section] = d;
+        setDeepDives(map);
+      } else {
+        setDeepDives({});
+      }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -109,7 +120,7 @@ export default function App() {
           <p className="muted">Lade…</p>
         </div>
       ) : brief !== null ? (
-        <BriefView brief={brief} />
+        <BriefView brief={brief} deepDives={deepDives} onGenerated={() => void refresh()} />
       ) : (
         <div className="empty">
           <div className="standby-mark" aria-hidden="true">
