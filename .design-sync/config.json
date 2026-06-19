@@ -1,0 +1,25 @@
+{
+  "projectId": "85e61f6f-a211-4a85-8031-61523a07ec44",
+  "shape": "package",
+  "pkg": "@open-coach/web",
+  "globalName": "Nelson",
+  "entry": "./apps/web/ds-entry.tsx",
+  "srcDir": "src",
+  "componentSrcMap": {
+    "ReadinessGauge": "src/components/ReadinessGauge.tsx",
+    "CreditGauge": "src/components/CreditGauge.tsx",
+    "BriefView": "src/components/BriefView.tsx",
+    "ErrorBanner": "src/components/ErrorBanner.tsx"
+  },
+  "dtsPropsFor": {
+    "ReadinessGauge": "score: number; level: \"green\" | \"yellow\" | \"red\";",
+    "CreditGauge": "usage: { usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens: number; cache_creation_input_tokens: number; cost_usd: number }; budget_usd: number; fraction: number; credit_low: boolean; note: string; last_error: { date: string; message: string; at: string } | null };",
+    "ErrorBanner": "error: { date: string; message: string; at: string }; onRetry: () => void; busy: boolean;",
+    "BriefView": "brief: { schema_version: 1; date: string; generated_at: string; engine: \"agent-sdk\" | \"cowork\" | \"manual\"; model: string | null; block: { name: string; week: number; phase: string }; readiness: { score: number; level: \"green\" | \"yellow\" | \"red\"; flags: (\"sleep_short\" | \"sleep_debt\" | \"hrv_low\" | \"acute_load_high\" | \"rpe_drift\" | \"spacing_conflict\" | \"injury_watch\" | \"credit_low\")[]; inputs: { sleep_h: number | null; nightly_recharge: string | null; ans_charge: number | null; acute_cardio_load: number | null; acute_muscle_load: number | null; kubios_readiness: number | null } }; workout: { type: \"push\" | \"pull\" | \"lower\" | \"shoulders_arms\" | \"easy_run\" | \"long_run\" | \"tempo_run\" | \"intervals\" | \"rest\" | \"mobility_skill\"; title: string; rationale: string; hevy_routine_id: string | null; skill_primers: string[]; mobility_required: string[] }; loads: { lift: string; exercise_template_id: string | null; kg: number; scheme: string; rpe_target: number }[]; run: { kind: \"easy\" | \"long\" | \"tempo\" | \"intervals\" | \"race\"; distance_km: number; hr_bpm: { min: number; max: number }; strides: boolean; surface: \"road\" | \"gravel\" | \"trail\" | \"mixed\"; notes: string } | null; nutrition_note: string; flags_for_user: string[]; tomorrow_preview: string; week_focus: string; progress_note: string };"
+  },
+  "cssEntry": "src/styles.css",
+  "extraFonts": [
+    "node_modules/@fontsource-variable/spline-sans/index.css",
+    "node_modules/@fontsource-variable/spline-sans-mono/index.css"
+  ]
+}

@@ -69,7 +69,7 @@ export const BriefV1 = z.object({
   workout: z.object({
     type: WorkoutType,
     title: z.string(),                       // "Pull W2 – Kreuzheben"
-    rationale: z.string().max(600),          // why THIS, given readiness + plan
+    rationale: z.string().max(1200),         // why THIS, given readiness + plan + trajectory
     hevy_routine_id: z.string().nullable(),  // set after MCP creation; null for runs/rest
     skill_primers: z.array(z.string()),      // ["Muscle-Up transitions 4x4", ...]
     mobility_required: z.array(z.string()),  // ["QL 5min before session"]
@@ -81,6 +81,11 @@ export const BriefV1 = z.object({
   nutrition_note: z.string().default(""),    // "lean bulk +250 kcal, protein 2g/kg"
   flags_for_user: z.array(z.string()),       // human-readable warnings to surface
   tomorrow_preview: z.string().default(""),  // one line, helps spacing decisions
+
+  // Trajectory fields (additive + defaulted so older persisted briefs still
+  // parse; no schema_version bump). Filled from snapshot.progress.
+  week_focus: z.string().default(""),        // one line: what this block-week builds toward
+  progress_note: z.string().default(""),     // one line: trajectory toward goal marks
 });
 
 export type Brief = z.infer<typeof BriefV1>;

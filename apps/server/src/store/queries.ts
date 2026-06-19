@@ -33,7 +33,9 @@ export function listBriefDates(db: DB): string[] {
 }
 
 // canonical lift name -> metric-key-safe slug ("Weighted Chin-Up" -> "weighted_chin_up").
-function slug(lift: string): string {
+// Exported so the trajectory reducer (agent/insights.ts) derives per-lift metric
+// keys the exact same way insertBrief writes them.
+export function slug(lift: string): string {
   return lift
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
@@ -50,7 +52,7 @@ export type TrackedLifts = Record<string, string[]>;
 // substring set we key the metric off that canonical name instead; otherwise we
 // fall back to slugifying the raw title (M2 carry-over from the live M1 run).
 // The verbose title stays in the JSON/Markdown — only the metric KEY is canonicalized.
-function liftMetricKey(lift: string, tracked?: TrackedLifts): string {
+export function liftMetricKey(lift: string, tracked?: TrackedLifts): string {
   if (tracked) {
     const hay = lift.toLowerCase();
     for (const [canonical, substrings] of Object.entries(tracked)) {
@@ -136,6 +138,43 @@ export function insertBrief(
     }
   });
   run(brief);
+}
+
+// ---------------------------------------------------------------------------
+// Deep-dive cache (spec 02 §"Deep-Dive engine"). A row is the billed, persisted
+// result of an on-click drill-down; reads here never call the model. Keyed by
+// (date, section) so a repeat view is a free cache hit (runDeepDive's bit-0
+// guard mirrors runBrief's). Supplementary to — never part of — the Brief.
+export type DeepDiveRow = {
+  date: string;
+  section: string;
+  text: string;
+  generated_at: string;
+  cost_usd: number;
+};
+
+const DEEPDIVE_COLS = "date, section, text, generated_at, cost_usd";
+
+export function getDeepDive(db: DB, date: string, section: string): DeepDiveRow | null {
+  const row = db
+    .prepare(`SELECT ${DEEPDIVE_COLS} FROM deepdives WHERE date = ? AND section = ?`)
+    .get(date, section) as DeepDiveRow | undefined;
+  return row ?? null;
+}
+
+// Every cached deep-dive for a date (full rows, so the dashboard can pre-expand
+// already-generated sections without a second round-trip). Ordered by section.
+export function listDeepDiveSections(db: DB, date: string): DeepDiveRow[] {
+  return db
+    .prepare(`SELECT ${DEEPDIVE_COLS} FROM deepdives WHERE date = ? ORDER BY section`)
+    .all(date) as DeepDiveRow[];
+}
+
+export function insertDeepDive(db: DB, dd: DeepDiveRow): void {
+  db.prepare(
+    `INSERT OR REPLACE INTO deepdives (${DEEPDIVE_COLS})
+     VALUES (@date, @section, @text, @generated_at, @cost_usd)`,
+  ).run(dd);
 }
 
 // Pure SQL over the metrics series: the most recent `days` dated points for a

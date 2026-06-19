@@ -41,6 +41,8 @@ function strengthBrief(): Brief {
     nutrition_note: "lean bulk +250 kcal, Protein 2g/kg",
     flags_for_user: ["RPE-Drift: Last auf 152,5 kg kalibriert"],
     tomorrow_preview: "Easy Run 8 km",
+    week_focus: "Intensität halten, Kreuzheben Richtung 210 kg",
+    progress_note: "Kreuzheben +7,5 kg über 6 Wochen — auf Kurs",
   };
 }
 
@@ -66,6 +68,8 @@ function runBrief(): Brief {
     },
     flags_for_user: [],
     tomorrow_preview: "",
+    week_focus: "",
+    progress_note: "",
   };
 }
 
@@ -128,6 +132,16 @@ describe("renderBriefMarkdown body", () => {
     expect(md).toContain("## Begründung");
     expect(md).toContain("## Morgen (Vorschau)");
     expect(md).not.toContain("HF "); // no run block on a strength day
+  });
+
+  it("renders Wochenfokus and Fortschritt when present, omits them when empty", () => {
+    const md = renderBriefMarkdown(strengthBrief());
+    expect(md).toContain("## Wochenfokus\nIntensität halten, Kreuzheben Richtung 210 kg");
+    expect(md).toContain("## Fortschritt\nKreuzheben +7,5 kg über 6 Wochen — auf Kurs");
+
+    const runMd = renderBriefMarkdown(runBrief());
+    expect(runMd).not.toContain("## Wochenfokus");
+    expect(runMd).not.toContain("## Fortschritt");
   });
 
   it("renders a run block instead of a table on run days", () => {

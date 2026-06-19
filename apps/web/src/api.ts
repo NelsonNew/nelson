@@ -5,6 +5,9 @@
 // itself (spec 00, principle 2); generation goes through POST /generate.
 import type {
   BriefResponse,
+  DeepDiveResponse,
+  DeepDivesResponse,
+  DeepDiveSection,
   GenerateResponse,
   TrendsResponse,
   UsageResponse,
@@ -50,4 +53,25 @@ export function getTrends(metric: string, days = 30): Promise<TrendsResponse> {
   return fetch(
     `/trends?metric=${encodeURIComponent(metric)}&days=${days}`,
   ).then(asJson<TrendsResponse>);
+}
+
+/** Cached deep-dives for a date — pre-expands already-generated sections. */
+export function getDeepDives(date: string): Promise<DeepDivesResponse> {
+  return fetch(`/deepdive?date=${encodeURIComponent(date)}`).then(
+    asJson<DeepDivesResponse>,
+  );
+}
+
+/** Generate (or return the cached) deep-dive for a brief section. The only
+ * model-touching call from the dashboard besides generate() — a deliberate,
+ * billed user action; the result is persisted, so a repeat view is free. */
+export function generateDeepDive(
+  date: string,
+  section: DeepDiveSection,
+): Promise<DeepDiveResponse> {
+  return fetch("/deepdive", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ date, section }),
+  }).then(asJson<DeepDiveResponse>);
 }

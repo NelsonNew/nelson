@@ -1,7 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { BriefView } from "./BriefView";
 import type { Brief } from "../types";
+
+// The drill-down is the one model-touching call from the dashboard; mock it so
+// these tests stay pure (no fetch, no server).
+vi.mock("../api", () => ({ generateDeepDive: vi.fn() }));
+import { generateDeepDive } from "../api";
+const mockGenerate = vi.mocked(generateDeepDive);
 
 function baseBrief(): Brief {
   return {
@@ -37,10 +43,16 @@ function baseBrief(): Brief {
     nutrition_note: "",
     flags_for_user: ["Hevy nicht erreichbar – Routine manuell anlegen"],
     tomorrow_preview: "Easy Run 8–10 km",
+    week_focus: "Intensität halten, Kniebeuge Richtung PR",
+    progress_note: "Kniebeuge +5 kg über 4 Wochen — auf Kurs",
   };
 }
 
 describe("BriefView", () => {
+  beforeEach(() => {
+    mockGenerate.mockReset();
+  });
+
   it("renders the loads table on a strength day", () => {
     const brief = baseBrief();
     brief.loads = [
@@ -92,5 +104,81 @@ describe("BriefView", () => {
     expect(
       screen.getByText(/Hevy nicht erreichbar – Routine manuell anlegen/),
     ).toBeTruthy();
+  });
+
+  it("renders the readiness inputs (nulls skipped) and flags as German chips", () => {
+    render(<BriefView brief={baseBrief()} />);
+    // inputs present → chips; nulls (acute_muscle_load, kubios_readiness) skipped.
+    expect(screen.getByText("Schlaf 6,2 h")).toBeTruthy();
+    expect(screen.getByText("Recharge GOOD")).toBeTruthy();
+    expect(screen.getByText("Acute Cardio 30,4")).toBeTruthy();
+    expect(screen.queryByText(/Acute Muscle/)).toBeNull();
+    expect(screen.queryByText(/Kubios/)).toBeNull();
+    // flag rendered with its German label, not the raw enum.
+    expect(screen.getByText("Kurzer Schlaf")).toBeTruthy();
+    expect(screen.queryByText("sleep_short")).toBeNull();
+  });
+
+  it("renders Wochenfokus and Fortschritt when present", () => {
+    render(<BriefView brief={baseBrief()} />);
+    expect(screen.getByText("Wochenfokus")).toBeTruthy();
+    expect(screen.getByText("Intensität halten, Kniebeuge Richtung PR")).toBeTruthy();
+    expect(screen.getByText("Fortschritt")).toBeTruthy();
+    expect(screen.getByText("Kniebeuge +5 kg über 4 Wochen — auf Kurs")).toBeTruthy();
+  });
+
+  it("omits Wochenfokus and Fortschritt when empty", () => {
+    const brief = baseBrief();
+    brief.week_focus = "";
+    brief.progress_note = "";
+    render(<BriefView brief={brief} />);
+    expect(screen.queryByText("Wochenfokus")).toBeNull();
+    expect(screen.queryByText("Fortschritt")).toBeNull();
+  });
+
+  it("generates a deep-dive on click: idle → loading → prose", async () => {
+    mockGenerate.mockResolvedValue({
+      status: "ok",
+      section: "recovery",
+      text: "Deine HRV liegt seit zwei Wochen niedrig — daher Vorsicht.",
+      cached: false,
+      generated_at: "2026-06-13T05:00:00.000Z",
+    });
+    const onGenerated = vi.fn();
+    render(<BriefView brief={baseBrief()} onGenerated={onGenerated} />);
+
+    // The Recovery section carries an idle drill-down with the cost hint.
+    const recovery = screen.getByText("Readiness").closest("section")!;
+    expect(within(recovery).getByText(/kostet Tokens/)).toBeTruthy();
+    fireEvent.click(within(recovery).getByRole("button", { name: /Mehr Details/ }));
+
+    // loading state, then the persisted prose appears
+    expect(within(recovery).getByText("Analysiere…")).toBeTruthy();
+    expect(
+      await screen.findByText("Deine HRV liegt seit zwei Wochen niedrig — daher Vorsicht."),
+    ).toBeTruthy();
+    expect(mockGenerate).toHaveBeenCalledWith("2026-06-13", "recovery");
+    expect(onGenerated).toHaveBeenCalledTimes(1); // lets App refetch /usage
+  });
+
+  it("pre-expands a section that is already cached (no click, no model call)", () => {
+    render(
+      <BriefView
+        brief={baseBrief()}
+        deepDives={{
+          recovery: {
+            section: "recovery",
+            text: "Bereits erzeugte Erholungs-Analyse",
+            generated_at: "2026-06-13T05:00:00.000Z",
+          },
+        }}
+      />,
+    );
+    expect(screen.getByText("Bereits erzeugte Erholungs-Analyse")).toBeTruthy();
+    const recovery = screen.getByText("Readiness").closest("section")!;
+    // cached → starts expanded with a collapse toggle, not the generate button
+    expect(within(recovery).getByRole("button", { name: /Einklappen/ })).toBeTruthy();
+    expect(within(recovery).queryByRole("button", { name: /Mehr Details/ })).toBeNull();
+    expect(mockGenerate).not.toHaveBeenCalled();
   });
 });
